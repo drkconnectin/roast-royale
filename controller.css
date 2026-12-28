@@ -1,0 +1,106 @@
+.rr-root {
+  --rr-dark:#130d2d;
+  --rr-gold:#ffdf39;
+  --rr-mint:#52f9c7;
+  position:fixed;
+  inset:0;
+  z-index:1000;
+  color:#fff;
+  background:radial-gradient(circle at 80% 0%,#512da8,transparent 55%),#1d123e;
+  font:600 17px/1.35 system-ui,sans-serif;
+  text-align:center;
+  color-scheme:dark;
+  isolation:isolate;
+  overscroll-behavior:none;
+}
+.rr-root *, .rr-root *::before, .rr-root *::after {box-sizing:border-box}
+.rr-root [hidden], .rr-root[hidden], .rr-notice:empty, .rr-feed:empty {display:none!important}
+.rr-root :is(h1,h2,p,form,button,input,textarea,select) {margin:0; font-family:inherit; letter-spacing:normal}
+.rr-root h1,.rr-root h2 {font-size:clamp(23px,5.6vw,32px); font-weight:950; line-height:1.14; color:white; text-wrap:balance}
+.rr-root h1 {font-size:clamp(29px,7vw,42px)}
+.rr-root p {color:#dfd8ff}
+.rr-shell {
+  display:flex;
+  flex-direction:column;
+  width:min(100%,620px);
+  height:100%;
+  margin:auto;
+  padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(12px,env(safe-area-inset-left));
+}
+.rr-header,.rr-identity,.rr-info,.rr-dock {display:flex; align-items:center; justify-content:space-between; gap:8px}
+.rr-header {padding:14px 2px; flex-wrap:wrap}
+.rr-brand {font-size:clamp(15px,4.4vw,23px); color:var(--rr-gold); font-weight:1000; font-style:italic; text-shadow:2px 3px var(--rr-dark)}
+.rr-status {font-size:12px; color:#ffe7bd}
+.rr-status[data-online=true] {color:var(--rr-mint)}
+.rr-main {flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:5px 3px 20px; scrollbar-width:thin}
+.rr-main,.rr-stack {display:flex; flex-direction:column; gap:15px}
+.rr-main>* {flex-shrink:0}
+.rr-main>form {margin-block:auto}
+.rr-root button,.rr-root .rr-field {
+  appearance:none;
+  border:2px solid #0d0823;
+  border-radius:16px;
+  box-shadow:0 4px #0d0823;
+  min-height:52px;
+  padding:12px;
+  color:var(--rr-dark);
+  background:#f9f6ff;
+  font-size:18px;
+  font-weight:850;
+  line-height:1.2;
+  cursor:pointer;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+  overflow-wrap:anywhere;
+}
+.rr-root button {user-select:none; -webkit-user-select:none; touch-action:none}
+.rr-root button:enabled:active {transform:translateY(3px); box-shadow:0 1px #0d0823}
+.rr-root :focus-visible {outline:3px solid #6efbff; outline-offset:1px}
+.rr-root button:disabled {opacity:.58; cursor:default}
+.rr-root button[aria-pressed=true] {background:var(--rr-mint); box-shadow:0 0 0 2px white,0 5px #0d0823}
+.rr-root .rr-primary {background:var(--rr-gold); font-size:21px; font-weight:1000; min-height:60px}
+.rr-root .rr-field {width:100%; background:#100a28; color:white; border-color:#a698e5; cursor:text; resize:vertical; font-weight:650}
+.rr-field::placeholder {color:#c5bfe0}
+.rr-root select.rr-field {appearance:auto; cursor:pointer; text-overflow:ellipsis}
+.rr-root .rr-code {font-size:clamp(40px,13vw,68px); text-align:center; text-transform:uppercase; letter-spacing:.18em; padding-left:.18em; font-weight:950}
+.rr-root .rr-link,.rr-root .rr-close {background:transparent; border:none; box-shadow:none; color:#e1d9ff; font-size:15px; min-height:44px}
+.rr-avatars,.rr-answers {display:grid; gap:10px; grid-template-columns:repeat(4,minmax(0,1fr)); padding:3px}
+.rr-root .rr-face {font-size:clamp(27px,7vw,40px); padding:5px; background:#44347b}
+.rr-identity,.rr-rank,.rr-entry {border-radius:16px; background:#110b29c9; padding:12px; overflow-wrap:anywhere}
+.rr-identity {border-left:6px solid var(--rr-player); text-align:left}
+.rr-identity strong {color:var(--rr-gold); white-space:nowrap; font-size:15px}
+.rr-info {color:#e2d6ff; font-size:15px}
+.rr-timer {color:var(--rr-mint); font-size:23px; font-variant-numeric:tabular-nums}
+.rr-timer[data-low=true] {color:#ff9578}
+.rr-answers {grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px}
+.rr-root .rr-answer {display:flex; flex-direction:column; justify-content:center; align-items:center; gap:7px; min-height:clamp(95px,17dvh,162px); background:#ff8296}
+.rr-answer span {max-width:100%}
+.rr-answer b {background:var(--rr-dark); border-radius:50%; width:31px; line-height:31px; color:white}
+.rr-root .rr-answer:nth-child(2) {background:#6ddfff}
+.rr-root .rr-answer:nth-child(3) {background:#ffdc56}
+.rr-root .rr-answer:nth-child(4) {background:#bfa0ff}
+.rr-root .rr-answer[data-mark] {opacity:1; outline:3px solid white}
+.rr-root .rr-answer[data-mark=correct] {background:var(--rr-mint)}
+.rr-root .rr-answer[data-mark=correct] b::after {content:' ✓'}
+.rr-root .rr-answer[data-mark=wrong] {background:#ff6283}
+.rr-root .rr-answer[data-mark=wrong] b::after {content:' ×'}
+.rr-root .rr-answer[data-mark] b {width:54px; border-radius:20px}
+.rr-dock {padding:10px 0 13px; border-top:1px solid #ffffff30}
+.rr-dock .rr-button {flex:auto; padding:9px 4px; font-size:clamp(13px,3.7vw,17px); background:#ffc256}
+.rr-dock .rr-button:nth-child(2) {background:var(--rr-mint)}
+.rr-dock .rr-button:last-child {background:#d6c4ff}
+.rr-overlay {position:absolute; inset:0; display:grid; place-items:end center; background:#09051ac9}
+.rr-panel {width:min(100%,580px); max-height:96dvh; overflow:auto; overscroll-behavior:contain; padding:0 18px calc(24px + env(safe-area-inset-bottom)); background:#302259; border:2px solid #7664a5; border-radius:26px 26px 0 0; text-align:left}
+.rr-panel .rr-stack {gap:10px}
+.rr-root .rr-close {display:block; position:sticky; top:0; margin-left:auto; background:#302259; z-index:1}
+.rr-preview,.rr-thumb {display:block; width:min(100%,34dvh); height:auto; margin:auto; border-radius:14px}
+.rr-entry {display:grid; gap:6px; text-align:left; font-weight:500}
+.rr-entry strong {color:var(--rr-gold)}
+.rr-entry small {color:#c7b9eb}
+.rr-notice {position:absolute; left:50%; bottom:calc(88px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(92%,490px); background:white; color:var(--rr-dark); padding:14px; border-radius:14px; box-shadow:0 5px 20px #120b38; pointer-events:none}
+@media (max-height:560px) {
+  .rr-header {padding:4px}
+  .rr-root .rr-face {min-height:44px; font-size:24px}
+  .rr-root .rr-answer {min-height:74px; flex-direction:row}
+  .rr-answer b {flex-shrink:0}
+}

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Roast Royale</title>
+  <meta name="description" content="Party trivia with roasts and memes. One shared screen, phones as buzzers.">
+  <meta name="theme-color" content="#ffc21f">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="controller.css">
+</head>
+<body>
+  <div id="shared-screen" data-screen="lobby" hidden>
+    <header id="topbar">
+      <span class="brand">Roast Royale</span>
+      <span id="topbar-room">Join with code <b id="room-code-mini">····</b></span>
+      <div class="topbar-tools">
+        <button type="button" id="btn-pause" class="tool" aria-pressed="false">⏸ Pause</button>
+        <button type="button" id="btn-next" class="tool">⏭ Next</button>
+        <button type="button" id="btn-log" class="tool">📜 Roast Log <span id="log-count">0</span></button>
+        <button type="button" id="btn-sound" class="tool" aria-pressed="true">🔊 Sound</button>
+        <button type="button" id="btn-music" class="tool" aria-pressed="true">🎵 Music</button>
+        <button type="button" id="btn-full" class="tool">⛶ Full screen</button>
+      </div>
+    </header>
+
+    <main id="game-root">
+      <section id="lobby" aria-label="Lobby">
+        <div class="lobby-main">
+          <h1 class="title"><span>Roast</span> <span>Royale</span></h1>
+          <div class="lobby-block">
+            <h2>Pick a theme</h2>
+            <div class="theme-picker" id="theme-picker"></div>
+          </div>
+          <div class="lobby-block lobby-players">
+            <div class="split-row">
+              <h2 id="split-label">How many players?</h2>
+              <div id="split-picker" role="group" aria-labelledby="split-label"></div>
+            </div>
+            <ul id="seats"></ul>
+            <form id="add-local" autocomplete="off">
+              <button type="button" id="local-avatar" aria-label="Change avatar" title="Change avatar">😎</button>
+              <input id="local-name" type="text" maxlength="14" placeholder="Player 1" aria-label="Player name">
+              <button type="submit" class="btn">Add player on this screen</button>
+            </form>
+            <p id="seats-note"></p>
+          </div>
+          <div class="lobby-start">
+            <button type="button" id="btn-start" class="btn btn-big" disabled>Start game</button>
+            <p id="start-hint" role="status"></p>
+          </div>
+        </div>
+        <aside class="lobby-join">
+          <h2>Scan to play on your phone</h2>
+          <div id="qr"></div>
+          <p class="code-line">or enter code <strong id="room-code">····</strong></p>
+          <div id="join-url"></div>
+          <div id="phone-status" role="status">Opening the room…</div>
+        </aside>
+      </section>
+
+      <section id="play" aria-label="Game" hidden>
+        <div id="band">
+          <div id="fuse" aria-hidden="true"><i></i></div>
+          <div class="band-meta">
+            <span id="q-category"></span>
+            <span id="q-count"></span>
+            <span id="timer" role="timer" aria-label="Seconds left"></span>
+          </div>
+          <h2 id="q-text" aria-live="polite"></h2>
+          <ol id="q-choices"></ol>
+          <p id="q-note" hidden></p>
+          <ol id="standings" aria-label="Scoreboard"></ol>
+        </div>
+        <div id="spare" hidden>
+          <h3>Latest burns</h3>
+          <ul id="spare-feed"></ul>
+        </div>
+      </section>
+
+      <section id="end" aria-label="Results" hidden>
+        <div class="end-main">
+          <h2 id="end-title"></h2>
+          <div id="podium"></div>
+          <div class="end-again">
+            <div class="theme-picker theme-picker-small" id="theme-picker-end"></div>
+            <button type="button" id="btn-rematch" class="btn btn-big">Rematch</button>
+            <button type="button" id="btn-lobby" class="btn btn-plain">Change players</button>
+            <p id="rematch-requests" role="status"></p>
+          </div>
+        </div>
+        <aside class="end-log">
+          <h2>Roast &amp; Meme Log</h2>
+          <ol class="log-list" id="end-log-list"></ol>
+        </aside>
+      </section>
+    </main>
+
+    <div id="spotlight" aria-live="assertive"></div>
+    <canvas id="confetti" aria-hidden="true"></canvas>
+    <div id="toast" role="status"></div>
+
+    <dialog id="log-dialog" aria-labelledby="log-title">
+      <div class="dialog-head">
+        <h2 id="log-title">Roast &amp; Meme Log</h2>
+        <button type="button" class="btn btn-plain" data-close>Close</button>
+      </div>
+      <ol class="log-list" id="log-list"></ol>
+    </dialog>
+    <dialog id="picker-dialog" aria-label="Roast or meme a player"></dialog>
+    <dialog id="lightbox" aria-label="Meme">
+      <img id="lightbox-img" alt="">
+      <button type="button" class="btn" data-close>Close</button>
+    </dialog>
+  </div>
+
+  <div id="controller-root" hidden></div>
+  <noscript>Roast Royale needs JavaScript turned on.</noscript>
+
+  <script src="vendor/peerjs.min.js"></script>
+  <script>
+    // Local copy first, CDN second. Resolves either way so the game never waits forever.
+    window.PeerReady = new Promise(function (resolve) {
+      if (window.Peer) { resolve(true); return; }
+      var s = document.createElement('script');
+      s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+      s.onload = function () { resolve(!!window.Peer); };
+      s.onerror = function () { resolve(false); };
+      document.head.appendChild(s);
+      setTimeout(function () { resolve(!!window.Peer); }, 6000);
+    });
+  </script>
+  <script src="questions.js"></script>
+  <script src="audio.js"></script>
+  <script src="meme.js"></script>
+  <script src="phone-bridge.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
