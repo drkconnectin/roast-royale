@@ -1,0 +1,96 @@
+/* ROAST ROYALE brighter party look, category grid, and picture posting. */
+
+/* Brighter, warmer backdrop with candy stripes. Text stays dark on light for easy reading. */
+body {
+  background:
+    radial-gradient(circle at 12% 8%, #fff6b0 0, transparent 38%),
+    radial-gradient(circle at 90% 90%, #ffd1ec 0, transparent 42%),
+    linear-gradient(135deg, #ffe066 0%, #ffc93c 55%, #ffb347 100%);
+}
+#shared-screen { background: transparent; }
+#lobby { background: transparent; }
+.lobby-join {
+  background: linear-gradient(180deg, #7b3ff2 0%, #5b2bd6 100%) !important;
+}
+.lobby-join h2 { color: #fff36b !important; }
+
+/* Category grid: all categories visible, wraps neatly, scrolls if the screen is short. */
+.theme-picker {
+  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)) !important;
+  gap: 0.6rem !important;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding: 0.3rem 0.3rem 0.6rem;
+}
+.theme { min-height: 3.9rem !important; border-radius: 0.9rem !important; border: 0.18rem solid rgba(43, 11, 63, 0.85) !important; box-shadow: 0 0.3rem 0 rgba(43, 11, 63, 0.85); }
+.theme-emoji { font-size: 2.1rem !important; }
+.theme-name { font-size: 1.2rem !important; }
+.theme-picker-small { max-height: none; }
+.theme-picker-small .theme { min-height: 2.9rem !important; }
+.theme-picker-small .theme-emoji { font-size: 1.5rem !important; }
+.theme-picker-small .theme-name { font-size: 0.95rem !important; }
+.end-again .theme-picker { max-height: 30vh; }
+
+.theme-science { --tc: #00838f; }
+.theme-sports { --tc: #2e7d32; }
+.theme-movies { --tc: #c2185b; }
+.theme-music { --tc: #6a1b9a; }
+.theme-animals { --tc: #ef6c00; }
+.theme-food { --tc: #d84315; }
+.theme-space { --tc: #283593; }
+.theme-games { --tc: #00897b; }
+.theme-cartoons { --tc: #f9a825; }
+.theme-canada { --tc: #d32f2f; }
+.theme-cartoons { color: #2b0b3f !important; }
+
+/* Play screen: lighter, brighter surround instead of deep purple. */
+#shared-screen[data-screen="play"] {
+  background: linear-gradient(135deg, #fff3b0 0%, #ffd6f1 50%, #c9f2ff 100%) !important;
+}
+#topbar { background: #ff5fa2 !important; color: #2b0b3f !important; }
+#topbar .brand { color: #fff36b !important; text-shadow: 0.08em 0.08em 0 #2b0b3f; }
+.tool { color: #2b0b3f !important; background: rgba(255, 255, 255, 0.75) !important; }
+.tool:hover, #btn-pause[aria-pressed="true"] { background: #fff36b !important; }
+#shared-screen[data-screen="end"] { background: linear-gradient(135deg, #fff3b0, #ffd6f1) !important; }
+
+/* Picture posting controls */
+.picker-photo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.3rem 0; }
+.btn-photo { background: #ff8a00 !important; color: #2b0b3f !important; border: 0.15rem solid #2b0b3f; border-radius: 0.6rem; padding: 0.25rem 0.7rem; font-weight: 800; }
+.picker-photo-clear { font-size: 0.85em; }
+.picker-photo-note { font-size: 0.8em; opacity: 0.85; }
+.picker-preview.preview-photo { outline: 0.25rem solid #ff8a00; border-radius: 0.5rem; }
+.shot-picture .shot-img { max-height: 60vh; }
+
+/* Phone controller: bright and cheerful, still easy to read. */
+.rr-root {
+  background:
+    radial-gradient(circle at 85% 0%, #ffe27a 0, transparent 45%),
+    linear-gradient(180deg, #ffd6f1 0%, #c9f2ff 100%) !important;
+  color: #2b0b3f !important;
+}
+.rr-root .rr-brand { color: #d6336c !important; }
+.rr-root .rr-status { color: #0a7d4b !important; }
+.rr-root h1, .rr-root h2, .rr-root p, .rr-root strong, .rr-root label { color: #2b0b3f; }
+.rr-root .rr-identity, .rr-root .rr-rank, .rr-root .rr-entry {
+  background: rgba(255, 255, 255, 0.88) !important; color: #2b0b3f !important;
+}
+.rr-root .rr-field { background: #ffffff !important; color: #2b0b3f !important; border-color: #7b3ff2 !important; }
+.rr-root .rr-face { background: #ffffff !important; }
+.rr-root .rr-link, .rr-root .rr-close { color: #5b2bd6 !important; }
+.rr-root .rr-panel { background: #fff8e1 !important; color: #2b0b3f !important; }
+.rr-root .rr-dock button { color: #2b0b3f !important; }
+.rr-root button:not(.rr-answer):not(.rr-face) { color: #2b0b3f; }
+.rr-root .rr-main { overflow-y: auto; }
+.rr-root .rr-photo-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.rr-root .rr-photo-button { background: #ff8a00 !important; color: #2b0b3f !important; font-weight: 900; }
+.rr-root .rr-photo-clear { background: #ffffff !important; }
+.rr-root .rr-preview { width: min(100%, 280px); align-self: center; border-radius: 14px; }
+
+@media (max-width: 700px) {
+  .theme-picker { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; max-height: none; }
+  .theme { min-height: 3.2rem !important; }
+}
+
+/* With 13 categories the lobby is taller, so the Start bar sits in the flow instead of covering seats or categories. */
+.lobby-start { position: static !important; margin: 0 !important; background: transparent !important; }
+.theme-picker { max-height: none; overflow: visible; }

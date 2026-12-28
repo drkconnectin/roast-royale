@@ -3,8 +3,184 @@
   const avatars = Array.from('😎🤠👽🐸🦊🐼🐙🦄🐲🤖👻🍕🥑🐵🐯🐝');
   const templates = [
     ['caricature','Big Brain'],['wanted','Wanted'],['breaking','Breaking News'],
-    ['trophy','Participation Trophy'],['drama','High Drama'],['clown','Clown College'],['dumpster','Dumpster Fire']
+    ['trophy','Participation Trophy'],['drama','High Drama'],['clown','Clown College'],['dumpster','Dumpster Fire'],
+    ['costume','Costume Party']
   ].map(([id,name])=>({id,name}));
+
+  // Funny treatments for a picture a player posts. The picture is drawn on a canvas in
+  // this browser only; it is never uploaded anywhere or saved outside the game.
+  function paintPhoto(canvas, options, size) {
+    const {template:t='caricature', targetName='Player', caption='', fromName='', photo}=options;
+    canvas.width=canvas.height=size;
+    const c=canvas.getContext('2d');
+    c.scale(size/1080,size/1080);
+    c.lineJoin=c.lineCap='round';
+    const ink='#160f2f', white='#fffdf3', gold='#ffdc34', pink='#ff386f';
+    function fill(color,line=0,stroke=ink) {
+      if (color) { c.fillStyle=color; c.fill(); }
+      if (line) { c.lineWidth=line; c.strokeStyle=stroke; c.stroke(); }
+    }
+    function box(x,y,w,h,color,line=0,r=0) { c.beginPath(); c.roundRect(x,y,w,h,r); fill(color,line); }
+    function oval(x,y,w,h,color,line=0,angle=0) { c.beginPath(); c.ellipse(x,y,w,h,angle,0,Math.PI*2); fill(color,line); }
+    function shape(points,color,line=0) {
+      c.beginPath(); points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y)); c.closePath(); fill(color,line);
+    }
+    function label(text,x,y,fontSize,width,color=white,stroke=0,align='center') {
+      c.font='1000 '+fontSize+'px Impact, "Arial Black", sans-serif';
+      c.textAlign=align; c.textBaseline='middle';
+      if (stroke) { c.strokeStyle=ink; c.lineWidth=stroke; c.strokeText(text,x,y,width); }
+      c.fillStyle=color; c.fillText(text,x,y,width);
+    }
+    function star(x,y,r,color=gold) {
+      shape([[x,y-r],[x+r*.23,y-r*.25],[x+r*.8,y],[x+r*.22,y+r*.2],[x,y+r],[x-r*.22,y+r*.2],[x-r*.8,y],[x-r*.23,y-r*.25]],color,6);
+    }
+    // Frame area for the picture.
+    let fx=40, fy=40, fw=1000, fh=760;
+    const frames={wanted:['#f6c36b','#ffe2a3'], breaking:['#0a3fb5','#2f7cf0'], clown:['#ff4f8b','#ffd23f'],
+      dumpster:['#3a3470','#5a4fa8'], costume:['#7b3ff2','#b98cff'], caricature:['#7b3ff2','#b98cff'],
+      trophy:['#0a8a78','#3fd0b4'], drama:['#3a0d5c','#8a1d6e']};
+    const [bg,bg2]=frames[t]||frames.caricature;
+    const grad=c.createLinearGradient(0,0,1080,1080); grad.addColorStop(0,bg); grad.addColorStop(1,bg2);
+    c.fillStyle=grad; c.fillRect(0,0,1080,1080);
+    if (t==='wanted') { fx=120; fy=190; fw=840; fh=600; box(50,30,980,1020,'#ffe2a3',14,14); box(72,52,936,976,null,5);
+      label('★ WANTED ★',540,118,100,820,ink); }
+    if (t==='breaking') { fy=40; fh=720; }
+    if (t==='dumpster') { fh=700; }
+
+    // The posted picture, cropped to fill the frame.
+    c.save();
+    c.beginPath(); c.rect(fx,fy,fw,fh); c.clip();
+    const pw=photo.naturalWidth||photo.width, ph=photo.naturalHeight||photo.height;
+    const k=Math.max(fw/pw, fh/ph);
+    c.drawImage(photo, fx+(fw-pw*k)/2, fy+(fh-ph*k)/2, pw*k, ph*k);
+    if (t==='caricature') { // big brain glow
+      const g=c.createRadialGradient(fx+fw/2, fy+fh*0.3, 40, fx+fw/2, fy+fh*0.3, fw*0.6);
+      g.addColorStop(0,'#fff36b55'); g.addColorStop(1,'#fff36b00'); c.fillStyle=g; c.fillRect(fx,fy,fw,fh);
+    }
+    c.restore();
+    c.lineWidth=14; c.strokeStyle=t==='wanted'?'#7a4526':white; c.strokeRect(fx,fy,fw,fh);
+
+    const cx=fx+fw/2;
+    if (t==='clown') {
+      // Rainbow wig around the top and sides, red nose, painted smile.
+      const cols=[pink,gold,'#31e0ff','#b575ff','#5be37d'];
+      for (let i=0;i<=16;i++) {
+        const a=Math.PI*(1.02+0.96*i/16);
+        oval(cx+fw*0.46*Math.cos(a), fy+fh*0.42+fh*0.46*Math.sin(a), 62, 66, cols[i%cols.length], 10);
+      }
+      oval(cx, fy+fh*0.55, 58, 52, '#ff1745', 12);
+      oval(cx-18, fy+fh*0.55-16, 16, 10, white);
+      c.beginPath(); c.arc(cx, fy+fh*0.62, fw*0.2, 0.2*Math.PI, 0.8*Math.PI); c.lineWidth=18; c.strokeStyle='#ff1745'; c.stroke();
+    }
+    if (t==='caricature') {
+      // Giant brain on top of the head.
+      const by=fy+70;
+      for (const [dx,dy,r] of [[-120,10,80],[-40,-30,92],[50,-30,92],[130,10,80],[-80,60,70],[0,60,80],[85,60,70]]) oval(cx+dx, by+dy, r, r*0.8, '#ff9ec4', 10);
+      c.beginPath(); c.moveTo(cx, by-110); c.lineTo(cx, by+120); c.lineWidth=8; c.strokeStyle='#c4507f'; c.stroke();
+      label('BIG BRAIN', cx, by+150, 70, 520, white, 16);
+      star(fx+90, fy+fh-90, 46); star(fx+fw-90, fy+fh-90, 46);
+    }
+    if (t==='costume') {
+      // Party hat, star sunglasses, curly moustache.
+      c.save(); c.translate(cx+fw*0.08, fy+8); c.rotate(0.18);
+      shape([[0,-10],[-120,250],[120,250]], '#ff5fa2', 12);
+      for (let i=1;i<4;i++) { c.beginPath(); c.moveTo(-120+i*0+ (i*0), 250-i*60); }
+      shape([[-62,130],[62,130],[78,170],[-78,170]], gold);
+      shape([[-30,60],[30,60],[44,96],[-44,96]], '#31e0ff');
+      oval(0,-14,26,26,gold,8);
+      c.restore();
+      const ey=fy+fh*0.42, ex=fw*0.15;
+      for (const s of [-1,1]) { star(cx+s*ex, ey, 78, '#1b1b2f'); star(cx+s*ex, ey, 52, '#ffe14d'); }
+      box(cx-ex+70, ey-8, 2*(ex-70), 16, '#1b1b2f', 0, 6);
+      const my=fy+fh*0.66;
+      c.beginPath(); c.moveTo(cx, my);
+      c.bezierCurveTo(cx-60, my-40, cx-170, my-30, cx-210, my+30);
+      c.bezierCurveTo(cx-150, my+10, cx-80, my+30, cx, my+22);
+      c.bezierCurveTo(cx+80, my+30, cx+150, my+10, cx+210, my+30);
+      c.bezierCurveTo(cx+170, my-30, cx+60, my-40, cx, my);
+      fill(ink);
+    }
+    if (t==='trophy') {
+      for (const x of [fx+40, fx+fw-40]) { oval(x, fy+fh*0.45, 90, 80, null, 22, 0); }
+      label("WORLD'S OKAYEST", cx, fy+70, 72, fw-80, gold, 16);
+    }
+    if (t==='drama') {
+      shape([[cx-90,fy],[cx+90,fy],[fx+fw,fy+fh],[fx,fy+fh]],'#ffe39055');
+    }
+    if (t==='dumpster') {
+      for (let i=0;i<9;i++) {
+        const x=fx+60+i*(fw-120)/8, y=fy+fh-250+Math.cos(i*4)*60;
+        shape([[x-80,fy+fh],[x-50,y+90],[x,y],[x+30,y+110],[x+80,fy+fh]],'#ff5a21cc',8);
+        shape([[x-45,fy+fh],[x,y+90],[x+40,fy+fh]],'#ffdc34cc');
+      }
+      box(fx+fw*0.12, fy+fh-120, fw*0.76, 120, '#11846d', 14, 20);
+      box(fx+fw*0.08, fy+fh-140, fw*0.84, 40, '#34c578', 12, 12);
+      label('DUMPSTER FIRE', cx, fy+fh-58, 64, fw*0.7, white, 12);
+    }
+    if (t==='breaking') {
+      box(fx, fy+fh-110, fw, 110, '#ef1439');
+      box(fx, fy+fh-110, 250, 110, white);
+      label('LIVE', fx+125, fy+fh-55, 64, 220, '#ef1439');
+      label('BREAKING NEWS', fx+250+(fw-250)/2, fy+fh-55, 72, fw-300, white);
+      box(fx+24, fy+24, 230, 80, '#ef2347', 7, 10); label('● LIVE', fx+139, fy+66, 52, 200);
+    }
+    if (t==='wanted') {
+      label('REWARD  •  1 POINT', 540, fy+fh+62, 64, 820, ink);
+    }
+
+    // Name and caption.
+    const nameY = t==='wanted' ? 930 : 862;
+    label(String(targetName).toUpperCase(), 540, nameY, 84, 960, white, 18);
+    const words=String(caption).replaceAll('{name}',targetName).trim().toUpperCase().split(/\s+/).filter(Boolean);
+    let lines, font=74;
+    do {
+      lines=[''];
+      c.font='1000 '+font+'px Impact, "Arial Black", sans-serif';
+      for (const word of words) {
+        const line=(lines.at(-1)+' '+word).trim();
+        if (lines.at(-1) && c.measureText(line).width>980) lines.push(word);
+        else lines[lines.length-1]=line;
+      }
+      if (lines.length*font<=150 || font<=18) break;
+      font-=3;
+    } while (true);
+    const capY = t==='wanted' ? 1000 : 966;
+    lines.forEach((line,i)=>label(line,540,capY+(i-(lines.length-1)/2)*font,font,980,white,font*.21));
+    if (fromName) label('FROM '+fromName.toUpperCase(), 540, 1056, 28, 800, white, 7);
+    return canvas;
+  }
+
+  function loadPhoto(src) {
+    if (!src) return Promise.resolve(null);
+    if (typeof src !== 'string') return Promise.resolve(src);
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('bad picture'));
+      img.src = src;
+    });
+  }
+  // Shrinks a posted picture to a small JPEG data URL that stays inside the game.
+  function shrinkPhoto(file, maxSide=720) {
+    return new Promise((resolve, reject) => {
+      if (!file || !/^image\//.test(file.type || '')) return reject(new Error('not a picture'));
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(img.naturalWidth * k));
+        cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+        const g = cv.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+        g.drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url);
+        resolve(cv.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad picture')); };
+      img.src = url;
+    });
+  }
   const presets = [
     'Answered faster with the Wi-Fi off', 'The confidence of a correct answer',
     'When the hint needs a hint', 'Loading… still loading…', 'Wrong answer, immaculate vibes',
@@ -175,17 +351,27 @@
     return canvas;
   }
 
+  const hiDpi=()=>Math.round(1080*Math.min(3,window.devicePixelRatio||1));
   function draw(canvas,options={}) {
-    return paint(canvas,options,Math.round(1080*Math.min(3,window.devicePixelRatio||1)));
+    if (options.photo && typeof options.photo !== 'string') return paintPhoto(canvas,options,hiDpi());
+    return paint(canvas,options,hiDpi());
   }
-  async function toDataURL(options) {
+  // Like draw, but also accepts the posted picture as a data URL.
+  async function drawAsync(canvas,options={}) {
+    const photo = await loadPhoto(options.photo);
+    return draw(canvas,{...options, photo});
+  }
+  async function toDataURL(options={}) {
+    const photo = await loadPhoto(options.photo);
+    const opts = {...options, photo};
+    const render = photo ? paintPhoto : paint;
     const canvas=document.createElement('canvas');
     for (const size of [1080,864,640,480,320,224]) {
-      paint(canvas,options,size);
+      render(canvas,opts,size);
       const url=canvas.toDataURL('image/png');
       if (url.length<300000) return url;
     }
     return canvas.toDataURL('image/jpeg',.85);
   }
-  window.MemeMaker={avatars,templates,presets,draw,toDataURL};
+  window.MemeMaker={avatars,templates,presets,draw,drawAsync,toDataURL,loadPhoto,shrinkPhoto};
 })();

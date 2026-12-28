@@ -380,8 +380,8 @@
     if (msg.type === 'answer') answer(p, msg.choice);
     else if (msg.type === 'wager') wager(p, msg.amount);
     else if (msg.type === 'voteTheme') vote(p, msg.theme);
-    else if (msg.type === 'roast') sendRoast(p, msg.targetId, msg.text);
-    else if (msg.type === 'meme') sendMeme(p, msg.targetId, msg.caption, msg.template, msg.image);
+    else if (msg.type === 'roast') sendRoast(p, msg.targetId, msg.text, msg.photo, msg.template);
+    else if (msg.type === 'meme') sendMeme(p, msg.targetId, msg.caption, msg.template, msg.image, msg.photo);
     else if (msg.type === 'rematchRequest' && phase === 'ended') {
       p.wantsRematch = true;
       note(p, 'Rematch requested');
@@ -414,7 +414,7 @@
     }, 0);
   }
   function publicLog(e) {
-    return { id: e.id, at: e.at, time: e.time, fromId: e.fromId, fromName: e.fromName, toId: e.toId, toName: e.toName, kind: e.kind, caption: e.caption, template: e.template };
+    return { id: e.id, at: e.at, time: e.time, fromId: e.fromId, fromName: e.fromName, toId: e.toId, toName: e.toName, kind: e.kind, caption: e.caption, template: e.template, thumb: e.thumb || null, image: e.image || null };
   }
   function sharedView() {
     return {
@@ -734,26 +734,54 @@
       Filter.lineOk(text, players.map(function (p) { return p.name; }));
   }
   // Both return null on success, or the reason it was refused.
-  function sendRoast(p, targetId, text) {
+  function sendRoast(p, targetId, text, photo, template) {
     var aim = takeAim(p, targetId);
     if (aim.error) return note(p, aim.error);
     text = clean(fill(clean(text, ROAST_MAX), aim.target.name), ROAST_MAX + 20);
     if (!text) return note(p, 'Write a roast first');
     if (!allowed(text, aim.target, ROASTS, ROAST_MAX + 20)) return note(p, 'Roast blocked: keep it playful');
+    if (photo !== undefined && photo !== null && !validImage(photo)) return note(p, 'That picture is too big or the wrong type');
     coolDown(p);
+    if (photo) {
+      // A roast with a posted picture becomes a funny picture roast.
+      pictureShot(p, aim.target, 'roast', text, template || 'costume', photo);
+      return null;
+    }
     spot.add(record(p, aim.target, 'roast', text, null));
     updatePanels();
     pushViews();
     return null;
   }
-  function sendMeme(p, targetId, caption, template, image) {
+  function pictureShot(p, target, kind, caption, template, photo) {
+    var tpl = templates().find(function (t) { return t.id === template; }) || templates()[0];
+    pushViews();
+    renderMeme({
+      template: tpl.id, targetName: target.name, targetAvatar: target.avatar,
+      targetColor: target.color, caption: caption, fromName: p.name, photo: photo
+    }).then(function (url) {
+      return thumbnail(url).then(function (thumb) {
+        var entry = record(p, target, kind, caption, tpl.id);
+        entry.image = url;
+        entry.thumb = thumb;
+        entry.photo = true;
+        log.filter(function (e) { return e.image; }).slice(FULL_IMAGES).forEach(function (e) { e.image = e.thumb; });
+        spot.add(entry);
+        renderLogs();
+        updatePanels();
+        pushViews();
+      });
+    }).catch(function () { note(p, 'That picture didn’t draw. Try another one'); });
+  }
+  function sendMeme(p, targetId, caption, template, image, photo) {
     var aim = takeAim(p, targetId);
     if (aim.error) return note(p, aim.error);
     caption = clean(fill(clean(caption, CAPTION_MAX), aim.target.name), CAPTION_MAX + 20);
     if (!allowed(caption, aim.target, captions(), CAPTION_MAX + 20)) return note(p, 'Meme blocked: keep it playful');
     if (image !== undefined && image !== null && !validImage(image)) return note(p, 'That meme image is too big or the wrong type');
+    if (photo !== undefined && photo !== null && !validImage(photo)) return note(p, 'That picture is too big or the wrong type');
     var tpl = templates().find(function (t) { return t.id === template; }) || templates()[0];
     coolDown(p);
+    if (photo) { pictureShot(p, aim.target, 'meme', caption, tpl.id, photo); return null; }
     pushViews();
     // Drawn here from the checked caption, so the picture can never say something the filter didn't see.
     renderMeme({
@@ -896,11 +924,12 @@
       var who = el('p', 'shot-who');
       who.append(el('span', 'shot-avatar', now.fromAvatar), el('b', '', now.fromName), el('span', 'shot-arrow', ' ➜ '), el('b', '', now.toName + (now.kind === 'roast' ? ':' : '')));
       box.append(who);
-      if (now.kind === 'meme') {
+      if (now.image) {
         var img = el('img', 'shot-img');
         img.src = now.image;
         img.alt = 'Meme of ' + now.toName + ': ' + now.caption;
         box.append(img);
+        if (now.kind !== 'meme') box.classList.add('shot-picture');
       } else box.append(el('p', 'shot-text', now.caption));
       now.node = box;
       if (small) {
@@ -991,8 +1020,9 @@
     var isMeme = kind === 'meme';
     var node = el('form', 'picker picker-' + kind);
     node.style.setProperty('--pc', player.color);
-    var pick = { player: player, kind: kind, node: node, target: targets[0], template: templates()[0].id, timer: 0, opener: opener };
-    var preview = isMeme ? el('canvas', 'picker-preview') : null;
+    var pick = { player: player, kind: kind, node: node, target: targets[0], template: templates()[0].id, timer: 0, opener: opener, photo: null };
+    var preview = el('canvas', 'picker-preview');
+    preview.hidden = !isMeme;
     var main = el('div', 'picker-main'), head = el('div', 'picker-row picker-head');
     var send = el('button', 'btn picker-send'), message = el('p', 'picker-note');
     send.type = 'submit';
@@ -1017,8 +1047,43 @@
     head.append(targetRow, close);
     main.append(head);
 
+    // Post a picture, then give it a funny treatment.
+    var photoRow = el('div', 'picker-row picker-photo');
+    var file = el('input', 'picker-file');
+    file.type = 'file';
+    file.accept = 'image/*';
+    file.hidden = true;
+    var photoBtn = el('button', 'btn btn-photo', '📷 Post a picture');
+    photoBtn.type = 'button';
+    var photoClear = el('button', 'btn btn-plain picker-photo-clear', 'Remove picture');
+    photoClear.type = 'button';
+    photoClear.hidden = true;
+    var photoNote = el('span', 'picker-photo-note', 'Optional: the picture gets a funny makeover');
+    photoBtn.addEventListener('click', function () { file.click(); });
+    file.addEventListener('change', function () {
+      var f = file.files && file.files[0];
+      if (!f) return;
+      var shrink = meme().shrinkPhoto;
+      if (typeof shrink !== 'function') { setText(message, 'Pictures are not available right now'); return; }
+      shrink(f).then(function (url) {
+        pick.photo = url;
+        setText(photoBtn, '📷 Change picture');
+        photoClear.hidden = false;
+        refresh();
+      }).catch(function () { setText(message, 'That file is not a picture');
+      }).then(function () { file.value = ''; });
+    });
+    photoClear.addEventListener('click', function () {
+      pick.photo = null;
+      setText(photoBtn, '📷 Post a picture');
+      photoClear.hidden = true;
+      refresh();
+    });
+    photoRow.append(photoBtn, photoClear, photoNote, file);
+    main.append(photoRow);
+
     var templateRow = el('div', 'chips picker-scroll');
-    if (isMeme) {
+    {
       templates().forEach(function (t) {
         var b = el('button', 'chip', t.name || t.id);
         b.templateId = t.id;
@@ -1049,22 +1114,27 @@
       Array.from(templateRow.children).forEach(function (b) { b.setAttribute('aria-pressed', String(b.templateId === pick.template)); });
       Array.from(presetRow.children).forEach(function (b) { setText(b, fill(b.preset, pick.target.name)); });
       send.replaceChildren(isMeme ? 'Meme' : 'Roast', el('span', 'send-name', ' ' + pick.target.name));
-      if (!preview) return;
+      templateRow.hidden = !(isMeme || pick.photo);
+      preview.hidden = !(isMeme || pick.photo);
+      preview.classList.toggle('preview-photo', !!pick.photo);
       clearTimeout(pick.timer);
       pick.timer = setTimeout(function () {
         // Preview only wording that would pass, since everyone can see this screen.
-        var text = clean(fill(input.value, pick.target.name), CAPTION_MAX);
-        drawPreview(preview, {
+        var max = isMeme ? CAPTION_MAX : ROAST_MAX;
+        var text = clean(fill(input.value, pick.target.name), max);
+        var opts = {
           template: pick.template, targetName: pick.target.name, targetAvatar: pick.target.avatar,
-          targetColor: pick.target.color, caption: allowed(text, pick.target, captions(), CAPTION_MAX) ? text : '', fromName: player.name
-        });
+          targetColor: pick.target.color, caption: allowed(text, pick.target, isMeme ? captions() : ROASTS, max + 20) ? text : '', fromName: player.name
+        };
+        if (pick.photo && typeof meme().drawAsync === 'function') meme().drawAsync(preview, Object.assign(opts, { photo: pick.photo })).catch(function () {});
+        else if (isMeme) drawPreview(preview, opts);
       }, 160);
     }
     input.addEventListener('input', function () { pick.preset = null; refresh(); });
     node.addEventListener('submit', function (e) {
       e.preventDefault();
       if (!input.value.trim()) { setText(message, isMeme ? 'Write a caption first' : 'Write a roast first'); input.focus(); return; }
-      var problem = isMeme ? sendMeme(player, pick.target.id, input.value, pick.template) : sendRoast(player, pick.target.id, input.value);
+      var problem = isMeme ? sendMeme(player, pick.target.id, input.value, pick.template, undefined, pick.photo || undefined) : sendRoast(player, pick.target.id, input.value, pick.photo || undefined, pick.template);
       if (problem) setText(message, problem); else closePicker();
     });
     node.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); closePicker(); } });

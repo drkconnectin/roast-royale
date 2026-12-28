@@ -141,6 +141,24 @@
     return {active:false,roomCode:''};
   }
 
+  // Local relay: when the page is served by server.js, phones and the shared screen
+  // exchange messages through it. Otherwise the direct connection and same-browser channel are used.
+  const relayBase = (() => {
+    try { return new URL('.', location.href).href; } catch { return ''; }
+  })();
+  let relayProbe = null;
+  function relayAvailable() {
+    if (!relayProbe) {
+      relayProbe = /^https?:$/.test(location.protocol)
+        ? fetch(relayBase + 'relay/ping', {cache:'no-store'}).then(r => r.ok ? r.json() : null).then(j => !!(j && j.relay)).catch(() => false)
+        : Promise.resolve(false);
+    }
+    return relayProbe;
+  }
+  function relayPost(payload) {
+    return fetch(relayBase + 'relay/send', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), keepalive:false}).catch(() => null);
+  }
+
   function createHost({onPlayersChange=()=>{},onMessage=()=>{}}={}) {
     const roomCode = randomId(4), id = prefix+roomCode;
     const bus = channel(id), links = new Map(), players = [];
@@ -172,6 +190,7 @@
         for (const link of links.values()) link.send({type:'offline'});
         links.clear();
         bus?.close();
+        relaySource?.close();
         peer?.destroy();
         players.forEach(p=>p.connected=false);
       }
@@ -191,10 +210,11 @@
     function accept(key,conn) {
       const previous = links.get(key);
       const link = {
-        conn, last:Date.now(),
+        conn, last:Date.now(), relay:false,
         send(message) {
           try {
             if (conn) conn.send(message);
+            else if (link.relay) relayPost({room:id, from:'host', to:key, message});
             else bus.postMessage({to:key,message});
           } catch { drop(key,link); }
         },
@@ -248,6 +268,26 @@
     const timer=setInterval(()=>{
       for (const [key,link] of links) if (Date.now()-link.last>16000) drop(key,link);
     },4000);
+    let relaySource = null;
+    relayAvailable().then(ok => {
+      if (!ok || dead || typeof EventSource === 'undefined') return;
+      host.relay = true;
+      relaySource = new EventSource(relayBase + 'relay/stream?room=' + encodeURIComponent(id) + '&role=host');
+      relaySource.onopen = () => { if (host.status !== 'ready') changed('ready'); };
+      relaySource.onmessage = ({data}) => {
+        let d; try { d = JSON.parse(data); } catch { return; }
+        if (!d || !d.from || !d.message) return;
+        let link = links.get(d.from);
+        if (d.message.type === 'relay-online') return;
+        if (!link || !link.relay) {
+          accept(d.from, null);
+          link = links.get(d.from);
+          link.relay = true;
+        }
+        if (d.message.type === 'hello') { link.last = Date.now(); link.send({type:'hello'}); return; }
+        receive(d.from, link, d.message);
+      };
+    });
     function start() {
       if (dead) return;
       function failed() {
@@ -296,11 +336,24 @@
     function send(message) {
       try {
         if (route==='bus') bus.postMessage({from:key,message});
+        else if (route==='relay') relayPost({room, from:key, message});
         else if (route==='peer' && conn.open) conn.send(message);
         else return false;
         return true;
       } catch { return false; }
     }
+    let relaySource=null, relayOk=false;
+    relayAvailable().then(ok => {
+      if (!ok || stopped || typeof EventSource === 'undefined') return;
+      relayOk = true;
+      relaySource = new EventSource(relayBase + 'relay/stream?room=' + encodeURIComponent(room) + '&role=phone&client=' + encodeURIComponent(key));
+      relaySource.onopen = () => { if (!route) relayPost({room, from:key, message:{type:'hello'}}); };
+      relaySource.onmessage = ({data}) => {
+        let d; try { d = JSON.parse(data); } catch { return; }
+        if (!d || !d.message || d.message.type === 'relay-ready') return;
+        receive('relay', d.message);
+      };
+    });
     function reset() {
       route=null;
       const old=peer;
@@ -328,6 +381,7 @@
       }
       if (Date.now()-attempt>10000) reset();
       if (bus) bus.postMessage({from:key,message:{type:'hello'}});
+      if (relayOk && relaySource && relaySource.readyState !== 2) relayPost({room, from:key, message:{type:'hello'}});
       if (peer || !window.Peer || Date.now()-attempt<400) return;
       try {
         const current=peer=new window.Peer();
@@ -350,6 +404,7 @@
       leave();
       clearInterval(timer);
       window.removeEventListener('pagehide',leave);
+      relaySource?.close();
       bus?.close();
       peer?.destroy();
     }};
@@ -582,6 +637,7 @@
 
     function thumbnail(item) {
       const key=JSON.stringify([item.id,item.at,item.template,item.caption,item.toName,item.fromName]);
+      if (item.thumb || item.image) return item.thumb || item.image;
       if (!thumbnails.has(key)) {
         const canvas=document.createElement('canvas');
         const target=view.players?.find(p=>p.id===item.toId);
@@ -599,7 +655,7 @@
       const row=el('article','entry');
       row.append(el('small',null,item.time+' · '+(item.kind==='meme'?'Meme':'Roast')),
         el('strong',null,item.fromName+' → '+item.toName),el('span',null,item.caption));
-      if (item.kind==='meme') {
+      if (item.kind==='meme' || item.thumb || item.image) {
         const thumb=el('img','thumb');
         thumb.alt=item.caption;
         thumb.src=thumbnail(item);
@@ -643,9 +699,41 @@
       content.append(el('h2',null,isMeme?'Make a meme':'Send a roast'));
       const targets=()=>view.players.filter(p=>p.id!==view.you.id);
       const target=picker('Target',targets());
-      const template=isMeme && picker('Template',view.memeTemplates?.length?view.memeTemplates:maker.templates);
+      // Post a picture, then give it a funny treatment. The picture is shrunk here in the
+      // browser and only sent to the shared screen in this room.
+      let photo=null;
+      const photoRow=el('div','photo-row');
+      const file=el('input','file');
+      file.type='file'; file.accept='image/*'; file.hidden=true;
+      file.setAttribute('aria-label','Choose a picture');
+      const photoBtn=button('📷 Post a picture',()=>file.click(),'photo-button');
+      const photoClear=button('Remove picture',()=>{
+        photo=null; photoBtn.textContent='📷 Post a picture'; photoClear.hidden=true; syncPhoto(); preview();
+      },'photo-clear');
+      photoClear.hidden=true;
+      file.onchange=async()=>{
+        const f=file.files&&file.files[0];
+        file.value='';
+        if (!f) return;
+        try {
+          if (typeof maker.shrinkPhoto!=='function') throw new Error('no shrink');
+          photo=await maker.shrinkPhoto(f);
+          photoBtn.textContent='📷 Change picture'; photoClear.hidden=false;
+        } catch { toast('That file is not a picture.'); }
+        syncPhoto(); preview();
+      };
+      photoRow.append(photoBtn,photoClear,file);
+      content.append(photoRow);
+      const template=picker('Template',view.memeTemplates?.length?view.memeTemplates:maker.templates);
+      
       const canvas=el('canvas','preview');
-      if (isMeme) content.append(canvas);
+      content.append(canvas);
+      function syncPhoto() {
+        const showTemplates=isMeme||!!photo;
+        template.hidden=!showTemplates;
+        if (template.previousElementSibling) template.previousElementSibling.hidden=!showTemplates;
+        canvas.hidden=!(isMeme||photo);
+      }
       const input=el('textarea','field');
       input.maxLength=isMeme?90:140;
       input.rows=2;
@@ -658,11 +746,15 @@
       function settings() {
         const p=player();
         return {template:template.value,targetName:p.name,targetColor:p.color,targetAvatar:p.avatar,
-          caption:expanded(),fromName:view.you.name};
+          caption:expanded(),fromName:view.you.name,photo:photo||undefined};
       }
       function preview() {
         if (list.value!=='') input.value=presets[list.value].replaceAll('{name}',()=>player()?.name||'');
-        if (isMeme && player()) maker.draw(canvas,settings());
+        if ((isMeme||photo) && player()) {
+          const opts=settings();
+          if (photo && typeof maker.drawAsync==='function') maker.drawAsync(canvas,opts).catch(()=>{});
+          else maker.draw(canvas,opts);
+        }
       }
       list.onchange=target.onchange=preview;
       if (template) template.onchange=preview;
@@ -677,7 +769,11 @@
           if (isMeme) {
             const opts=settings();
             Object.assign(msg,{caption:opts.caption,template:opts.template,image:await maker.toDataURL(opts)});
-          } else msg.text=expanded();
+            if (photo) msg.photo=photo;
+          } else {
+            msg.text=expanded();
+            if (photo) { msg.photo=photo; msg.template=template.value; }
+          }
           if (content.contains(submit) && send(msg)) close();
         } catch { toast('Couldn’t create the meme. Try again.'); }
         finally { busy=false; submit.disabled=view?.canRoast===false; }
@@ -693,6 +789,7 @@
           preview();
         }
       };
+      syncPhoto();
       preview();
     }
     const roast=button('🔥 Roast',()=>open('roast')), meme=button('🎨 Meme',()=>open('meme'));
