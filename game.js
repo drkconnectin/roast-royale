@@ -92,7 +92,7 @@
     var LEET = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '6': 'g', '7': 't', '8': 'b', '9': 'g', '@': 'a', '$': 's', '!': 'i', '|': 'i', '€': 'e', '+': 't', '(': 'c' };
 
     // Matched as whole words, with common endings and stretched letters.
-    var WORDS = ('nigger nigga nigg niga nigguh negroid faggot faggy fagot fagit phag phaggot fag dyke tranny shemale ladyboy troon chink gook spic spick wetback kike kyke yid heeb beaner coon paki raghead towelhead ' +
+    var WORDS = ('nigger nigga nigg nlgger nlgga niga nigguh negroid faggot faggy fagot fagit phag phaggot fag dyke tranny shemale ladyboy troon chink gook spic spick wetback kike kyke yid heeb beaner coon paki raghead towelhead ' +
       'gypsy gyppo pikey redskin injun squaw darkie jigaboo golliwog sambo mulatto wop wog dago kraut honky gringo chinaman oriental jap negro ' +
       'retard rtard libtard tard spastic spaz cripple midget mongoloid autist autistic autism aspie aspergers downie schizo schizophrenic ' +
       'fuck fuk fck fuq phuck fvck fcuk motherfucker cunt kunt bitch slut whore hoe skank thot twat wank wanker poofter sissy ' +
@@ -306,7 +306,7 @@
   }
   function addLocal(rawName, avatar) {
     var seats = locals().length;
-    if (players.length >= split) return toast(split < MAX_PLAYERS ? 'All ' + split + ' seats are taken. Raise the player count to add more.' : 'The room is full.');
+    if (players.length >= split) return toast(split < MAX_PLAYERS ? (split === 2 ? 'Both' : 'All ' + split) + ' seats are taken. Raise the player count to add more.' : 'The room is full.');
     var n = players.length + 1;
     var name = safeName(rawName, 'Player ' + n);
     if (clean(rawName, 14) && name === 'Player ' + n && clean(rawName, 14) !== name) toast('That name was blocked. Keep it playful.');
@@ -978,7 +978,9 @@
     clearTimeout(p.timer);
     p.node.remove();
     closeDialog($('picker-dialog'));
-    if (hadFocus && p.opener && p.opener.isConnected) p.opener.focus({ preventScroll: true });
+    // The button that opened it may have been rebuilt since.
+    var home = panels[p.player.id], back = p.opener && p.opener.isConnected ? p.opener : inGame() && home && home.root.querySelectorAll('.btn-shot')[p.kind === 'meme' ? 1 : 0];
+    if (hadFocus && back) back.focus({ preventScroll: true });
   }
   function showPicker(player, kind, opener) {
     var again = openPicker && openPicker.player === player && openPicker.kind === kind;
@@ -1361,7 +1363,7 @@
     $('lobby').dataset.split = split;
     var full = players.length >= split, wasAdding = $('add-local').contains(document.activeElement);
     $('add-local').hidden = full;
-    setText($('seats-note'), !full ? '' : split < MAX_PLAYERS ? 'All ' + split + ' seats are taken. Raise the player count to add more.' : 'The room is full.');
+    setText($('seats-note'), !full ? '' : split < MAX_PLAYERS ? (split === 2 ? 'Both' : 'All ' + split) + ' seats are taken. Raise the player count to add more.' : 'The room is full.');
     $('local-name').placeholder = 'Player ' + (players.length + 1);
     setText($('local-avatar'), avatars()[localAvatar % avatars().length]);
     var ready = players.filter(function (p) { return p.connected; }).length;
